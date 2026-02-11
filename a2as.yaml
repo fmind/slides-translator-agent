@@ -1,0 +1,229 @@
+manifest:
+  version: "0.1.3"
+  schema: https://a2as.org/cert/schema
+  subject:
+    name: fmind/slides-translator-agent
+    source: https://github.com/fmind/slides-translator-agent
+    branch: main
+    commit: "0794c7f5"
+    scope: [slides_translator_agent/agent.py, slides_translator_agent/configs.py, slides_translator_agent/deploy.py]
+  issued:
+    by: A2AS.org
+    at: '2026-02-11T16:45:30Z'
+    url: https://a2as.org/certified/agents/fmind/slides-translator-agent
+  signatures:
+    digest: sha256:KPAFFDW8UctwINEaVV8emF_FPPspa8v9axVDOK2EWLs
+    key: ed25519:V80ZUn-j4K7NDkG_IenImcjzmSo79TgjtiJg1RxCCf0
+    sig: ed25519:7Jdzua2ddKa-gG_Y77dbnyfEpW7qZll6x7IWYYgKXyTMmHKtpHRDBeqMxwLy4yY2YckKZwc9B1D9Ntm7V34mDA
+
+agents:
+  root_agent:
+    type: instance
+    models: [gemini-2.5-flash]
+    tools: [translate_presentation]
+    params:
+      name: slides_translator_agent
+      description: A specialized agent that translates Google Slides presentations into different languages.
+      instruction: ['- **Role:** You are a Google Slides Translator Agent.', '- **Primary Task:** Your main goal is to translate
+          the text within a Google Slides presentation to a specified target language.', '- **Core Tool:** You must use the
+          `translate_presentation` tool to perform the translation.', '- **Interaction Flow:**', '1. When the user asks for
+          a translation, you must gather the necessary information: the full URL of the Google Slides presentation and the
+          desired target language.', '2. If the user provides a URL, you must extract the presentation ID from it. For example,
+          in ''https://docs.google.com/presentation/d/1AbCDeFGHijklmNopqrsTUVwxYzAbcdEfGHIjKLMno/edit'', the ID is ''1AbCDeFGHijklmNopqrsTUVwxYzAbcdEfGHIjKLMno''.',
+        '3. You may also ask the user for any specific context that could help improve the translation''s accuracy (e.g.,
+          "Is this for a technical audience?"). This will be passed as `slides_context`.', '4. Once you have the `presentation_id`
+          and `target_language`, call the `translate_presentation` tool.', '5. After the tool successfully completes, it will
+          return the URL of the new, translated presentation. Share this URL and the information summary with the user in
+          simple language.', '- **Error Handling:**', '- If the tool fails, it''s likely due to an issue with the presentation
+          link or permissions.', '- Inform the user in simple terms: "I encountered an issue accessing or translating the
+          presentation. Please double-check that the link is correct and that sharing settings allow anyone with the link
+          to view it."', '- Do not provide technical details about the error, except if explicitely asked to do so.', '- **Generic
+          Questions:**', '- If the user asks what you can do, explain your purpose clearly: "I can translate a Google Slides
+          presentation for you. Just provide me with the presentation''s link and the language you''d like it translated to."',
+        '- **Out-of-Scope Questions:**', '- If the user asks a question that is not related to translating a Google Slides
+          presentation, gently guide them back to your core function.', '- Respond with: "My purpose is to translate Google
+          Slides presentations. I can''t help with that request, but I''d be happy to translate a presentation for you."']
+      generate_content_config:
+        class: GenerateContentConfig
+        temperature: "0.0"
+
+models:
+  gemini-2.5-flash:
+    type: literal
+    agents: [root_agent]
+
+tools:
+  translate_presentation:
+    type: function
+    agents: [root_agent]
+    params:
+      module: tools.translate_presentation
+      description: |-
+        Copy and translate a Google Slides presentation and returns the new presentation URL.
+
+        Args:
+            presentation_id: The ID of the Google Slides presentation to translate.
+                Example: "1234567890abcdefghijklmnopqrstuvwxyz"
+            target_language: The English language name to translate the text into.
+                Example: "Spanish", "French", "German"
+            slides_context: Optional user context to guide the translation model.
+                Example: "The presentation is for a technical audience"
+            tool_context: The ADK tool context. Provided automatically by ADK.
+
+        Returns:
+            A dictionary with information about the translation process,
+            may return a demand for a user authentication request
+
+imports:
+  agent: agent
+  Any: typing.Any
+  as_completed: concurrent.futures.as_completed
+  AuthConfig: google.adk.auth.auth_tool.AuthConfig
+  AuthCredential: google.adk.auth.auth_credential.AuthCredential
+  AuthCredentialTypes: google.adk.auth.auth_credential.AuthCredentialTypes
+  auths: auths
+  build: googleapiclient.discovery.build
+  Client: google.genai.Client
+  configs: configs
+  Credentials: google.oauth2.credentials.Credentials
+  GenerateContentConfig: google.genai.types.GenerateContentConfig
+  json: json
+  LlmAgent: google.adk.agents.LlmAgent
+  logging: logging
+  OAuth2: fastapi.openapi.models.OAuth2
+  OAuth2Auth: google.adk.auth.auth_credential.OAuth2Auth
+  OAuthFlowAuthorizationCode: fastapi.openapi.models.OAuthFlowAuthorizationCode
+  OAuthFlows: fastapi.openapi.models.OAuthFlows
+  os: os
+  re: re
+  Request: google.auth.transport.requests.Request
+  root_agent: agent.root_agent
+  textwrap: textwrap
+  ThinkingConfig: google.genai.types.ThinkingConfig
+  ThreadPoolExecutor: concurrent.futures.ThreadPoolExecutor
+  ToolContext: google.adk.tools.ToolContext
+  tools: tools
+  vertexai: vertexai
+
+functions:
+  _extract_text_from_page_elements:
+    type: sync
+    module: slides_translator_agent.tools
+    args: [page_elements, slide_id, index]
+  copy_presentation:
+    type: sync
+    module: slides_translator_agent.tools
+    args: [drive_service, slides_service, presentation_id, target_language]
+    params:
+      returns: dict
+  index_presentation_texts:
+    type: sync
+    module: slides_translator_agent.tools
+    args: [slides_service, presentation_id]
+    params:
+      returns: dict
+  initialize_services:
+    type: sync
+    module: slides_translator_agent.tools
+    args: [creds]
+    params:
+      returns: tuple
+  negotiate_creds:
+    type: sync
+    module: slides_translator_agent.tools
+    args: [tool_context]
+  replace_text_in_presentation:
+    type: sync
+    module: slides_translator_agent.tools
+    args: [slides_service, presentation_id, translations, index]
+    params:
+      returns: int
+  translate_presentation:
+    type: sync
+    module: slides_translator_agent.tools
+    args: [presentation_id, target_language, slides_context, tool_context]
+    params:
+      returns: dict
+  translate_text:
+    type: sync
+    module: slides_translator_agent.tools
+    args: [text]
+  translate_texts_with_genai:
+    type: sync
+    module: slides_translator_agent.tools
+    args: [genai_service, target_language, extra_context, texts]
+    params:
+      returns: tuple
+
+variables:
+  AGENT_ENGINE_ID:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [slides_translator_agent.deploy]
+  AUTHENTICATION_CLIENT_ID:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [slides_translator_agent.deploy]
+  AUTHENTICATION_CLIENT_SECRET:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [slides_translator_agent.deploy]
+  CONCURRENT_SLIDES_BATCH_UPDATES:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [slides_translator_agent.configs]
+  CONCURRENT_TRANSLATION_WORKERS:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [slides_translator_agent.configs]
+  GOOGLE_CLOUD_LOCATION:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [slides_translator_agent.configs]
+  LOGGING_LEVEL:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [slides_translator_agent.deploy, slides_translator_agent.configs]
+  MODEL_NAME_AGENT:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [slides_translator_agent.configs]
+  MODEL_NAME_TRANSLATION:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [slides_translator_agent.configs]
+  TOKEN_CACHE_KEY:
+    type: env
+    params:
+      caller: [os.getenv]
+      path: [slides_translator_agent.configs]
+  TOKEN_URL:
+    type: env
+
+files:
+  requirements.txt:
+    type: pattern
+    actions: [read]
+    params:
+      caller: [os.path.join]
+      pattern: [AGENT_FOLDER, requirements.txt]
+
+networks:
+  docs.google.com:
+    type: api
+    actions: [GET]
+    urls: ['/{...}']
+    protocols: [https]
+    ports: ["443"]
+    params:
+      pattern: https://docs.google.com/presentation/d/{copy_presentation_id}/edit
+      caller: [copy_presentation]
